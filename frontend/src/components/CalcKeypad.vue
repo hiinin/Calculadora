@@ -33,7 +33,7 @@ const operators: { operation: BinaryOperation; symbol: string; label: string }[]
 </script>
 
 <template>
-  <div class="grid grid-cols-4 gap-[3.2%]" role="group" aria-label="Teclado">
+  <div class="grid grid-cols-4 gap-3" role="group" aria-label="Teclado">
     <CalcButton variant="function" :aria-label="clearLabel === 'AC' ? 'Limpar tudo' : 'Limpar entrada'" @click="emit('clear')">
       {{ clearLabel }}
     </CalcButton>
