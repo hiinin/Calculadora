@@ -46,4 +46,32 @@ describe('App', () => {
     expect(wrapper.get('[role="alert"]').text()).toBe('Não é possível dividir por zero.')
     expect(wrapper.get('[data-testid="display"]').text()).toBe('Erro')
   })
+
+  it('executa operação científica, registra no histórico e permite restaurar e limpar', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ result: '9' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const wrapper = mount(App)
+    for (const key of ['8', '1', '√x']) await press(wrapper, key)
+
+    expect(wrapper.get('[data-testid="display"]').text()).toBe('9')
+    expect(wrapper.get('[data-testid="history-count"]').text()).toBe('1')
+    expect(wrapper.get('[data-testid="history-list"]').text()).toContain('√(81) =')
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ operation: 'sqrt', a: '81' })
+
+    // Limpa o visor e restaura o resultado clicando no item do histórico
+    await press(wrapper, 'AC')
+    expect(wrapper.get('[data-testid="display"]').text()).toBe('0')
+
+    await wrapper.get('[data-testid="history-list"] button').trigger('click')
+    expect(wrapper.get('[data-testid="display"]').text()).toBe('9')
+
+    await press(wrapper, 'Limpar')
+    expect(wrapper.get('[data-testid="history-count"]').text()).toBe('0')
+  })
 })
