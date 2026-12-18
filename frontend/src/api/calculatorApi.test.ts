@@ -29,6 +29,18 @@ describe('createCalculatorApi', () => {
     expect(JSON.parse(fetchFn.mock.calls[0][1].body)).toEqual({ operation: 'percent', a: '50' })
   })
 
+  it('envia angleMode quando informado em operações trigonométricas', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ result: '0.5' }))
+
+    await expect(createCalculatorApi('', fetchFn).calculate('sin', '30', undefined, 'deg')).resolves.toBe('0.5')
+
+    expect(JSON.parse(fetchFn.mock.calls[0][1].body)).toEqual({
+      operation: 'sin',
+      a: '30',
+      angleMode: 'deg',
+    })
+  })
+
   it('lança ApiError com a mensagem do back-end', async () => {
     const fetchFn = vi
       .fn()

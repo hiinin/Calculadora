@@ -10,6 +10,14 @@
  *   "1.50"      -> "1,50"
  */
 export function formatDisplay(raw: string, groupSeparator = '.', decimalSeparator = ','): string {
+  // Preserva notação científica (ex.: "5.109094217e+19" -> "5,109094217e+19")
+  const sciMatch = /^(-?)(\d+)(?:\.(\d+))?([eE][+-]?\d+)$/.exec(raw)
+  if (sciMatch) {
+    const [, sign, intPart, fracPart, exponent] = sciMatch
+    const decimals = fracPart === undefined ? '' : `${decimalSeparator}${fracPart}`
+    return `${sign}${intPart}${decimals}${exponent.toLowerCase()}`
+  }
+
   const negative = raw.startsWith('-')
   const unsigned = negative ? raw.slice(1) : raw
   const [integerPart = '', fractionPart] = unsigned.split('.')

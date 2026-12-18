@@ -11,6 +11,8 @@ describe('formatDisplay', () => {
     ['0.', '0,'],
     ['-0.', '-0,'],
     ['1.50', '1,50'],
+    ['5.109e+19', '5,109e+19'],
+    ['-1.25E-10', '-1,25e-10'],
   ])('%s -> %s', (raw, expected) => {
     expect(formatDisplay(raw)).toBe(expected)
   })
