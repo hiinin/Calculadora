@@ -1,9 +1,27 @@
 import { computed, ref } from 'vue'
-import type { BinaryOperation, CalculatorApi } from '../api/calculatorApi'
+import type {
+  AngleMode,
+  BinaryOperation,
+  CalculatorApi,
+  UnaryScientificOperation,
+} from '../api/calculatorApi'
 import { countDigits, formatDisplay } from '../utils/formatDisplay'
 
 /** Limite de dígitos digitáveis, igual ao iPhone. */
 const MAX_DIGITS = 9
+
+/** Quantidade máxima de cálculos mantidos no array de histórico. */
+const MAX_HISTORY = 50
+
+export type CalculatorMode = 'basic' | 'scientific'
+export type MathConstant = 'pi' | 'e'
+
+export interface HistoryEntry {
+  id: number
+  expression: string
+  result: string
+  timestamp: string
+}
 
 /** Símbolos exibidos na linha de expressão do visor. */
 const binarySymbols: Record<BinaryOperation, string> = {
@@ -11,6 +29,46 @@ const binarySymbols: Record<BinaryOperation, string> = {
   subtract: '−',
   multiply: '×',
   divide: '÷',
+  power: '^',
+  mod: 'mod',
+}
+
+const mathConstants: Record<MathConstant, string> = {
+  pi: '3.1415926536',
+  e: '2.7182818285',
+}
+
+const trigOperations = new Set<UnaryScientificOperation>(['sin', 'cos', 'tan'])
+
+function formatUnaryExpression(op: UnaryScientificOperation, raw: string, angleMode: AngleMode): string {
+  const formatted = formatDisplay(raw)
+  const unit = angleMode === 'deg' ? '°' : ' rad'
+  switch (op) {
+    case 'sqrt':
+      return `√(${formatted})`
+    case 'square':
+      return `(${formatted})²`
+    case 'cube':
+      return `(${formatted})³`
+    case 'reciprocal':
+      return `1/(${formatted})`
+    case 'sin':
+      return `sin(${formatted}${unit})`
+    case 'cos':
+      return `cos(${formatted}${unit})`
+    case 'tan':
+      return `tan(${formatted}${unit})`
+    case 'ln':
+      return `ln(${formatted})`
+    case 'log10':
+      return `log₁₀(${formatted})`
+    case 'exp':
+      return `e^(${formatted})`
+    case 'factorial':
+      return `${formatted}!`
+    case 'abs':
+      return `|${formatted}|`
+  }
 }
 
 interface RepeatedOperation {
@@ -21,7 +79,7 @@ interface RepeatedOperation {
 /**
  * Composable = função que encapsula estado reativo + lógica (a "Composition API" do Vue).
  *
- * Aqui mora a MÁQUINA DE ESTADOS da calculadora (como o app do iOS se comporta).
+ * Aqui mora a MÁQUINA DE ESTADOS da calculadora (modos padrão e científico + histórico em array).
  * Os cálculos em si ficam no back-end; recebemos a `api` por parâmetro
  * (injeção de dependência) para poder testar com uma API falsa.
  *
@@ -31,6 +89,8 @@ interface RepeatedOperation {
  *  - pendingOperation: operador aguardando o 2º operando
  *  - awaitingOperand:  true => o próximo dígito começa um número novo
  *  - repeat:           última operação, para "=" repetido (2+3=== -> 5, 8, 11)
+ *  - history:          array reativo com os cálculos concluídos (mais recente primeiro)
+ *  - mode / angleMode: modo da interface (basic|scientific) e unidade angular (deg|rad)
  */
 export function useCalculator(api: CalculatorApi) {
   const display = ref('0')
@@ -41,6 +101,10 @@ export function useCalculator(api: CalculatorApi) {
   const lastExpression = ref('')
   const errorMessage = ref<string | null>(null)
   const busy = ref(false)
+  const mode = ref<CalculatorMode>('scientific')
+  const angleMode = ref<AngleMode>('deg')
+  const history = ref<HistoryEntry[]>([])
+  let nextHistoryId = 1
 
   /** Destaca o operador ativo na UI (igual ao iOS: só enquanto aguarda o 2º número). */
   const activeOperation = computed(() => (awaitingOperand.value ? pendingOperation.value : null))
@@ -57,6 +121,19 @@ export function useCalculator(api: CalculatorApi) {
     display.value !== '0' && !awaitingOperand.value ? 'C' : 'AC',
   )
   const hasError = computed(() => errorMessage.value !== null)
+
+  /** Registra um cálculo concluído no topo do array de histórico. */
+  function recordHistory(expr: string, result: string): void {
+    const now = new Date()
+    const timestamp = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    const entry: HistoryEntry = {
+      id: nextHistoryId++,
+      expression: expr,
+      result,
+      timestamp,
+    }
+    history.value = [entry, ...history.value].slice(0, MAX_HISTORY)
+  }
 
   function resetAll(): void {
     display.value = '0'
@@ -127,14 +204,31 @@ export function useCalculator(api: CalculatorApi) {
     if (!display.value.includes('.')) display.value += '.'
   }
 
+  /** Insere uma constante matemática (π ou e) no visor. */
+  function inputConstant(constant: MathConstant): void {
+    if (busy.value) return
+    recoverFromError()
+
+    if (pendingOperation.value === null) {
+      repeat.value = null
+      lastExpression.value = ''
+    }
+    display.value = mathConstants[constant]
+    awaitingOperand.value = false
+  }
+
   async function chooseOperation(operation: BinaryOperation): Promise<void> {
     if (busy.value) return
     recoverFromError()
 
     // Encadeamento: em "2 + 3 ×" resolvemos 2+3 antes de registrar o ×.
     if (pendingOperation.value !== null && accumulator.value !== null && !awaitingOperand.value) {
-      const result = await compute(pendingOperation.value, accumulator.value, display.value)
+      const left = accumulator.value
+      const right = display.value
+      const op = pendingOperation.value
+      const result = await compute(op, left, right)
       if (result === null) return
+      recordHistory(`${formatDisplay(left)} ${binarySymbols[op]} ${formatDisplay(right)}`, result)
       display.value = result
     }
 
@@ -156,7 +250,9 @@ export function useCalculator(api: CalculatorApi) {
       const result = await compute(op, left, operand)
       if (result === null) return
 
-      lastExpression.value = `${formatDisplay(left)} ${binarySymbols[op]} ${formatDisplay(operand)} =`
+      const expr = `${formatDisplay(left)} ${binarySymbols[op]} ${formatDisplay(operand)}`
+      lastExpression.value = `${expr} =`
+      recordHistory(expr, result)
       repeat.value = { operation: op, operand }
       display.value = result
     } else if (repeat.value !== null) {
@@ -165,7 +261,9 @@ export function useCalculator(api: CalculatorApi) {
       const result = await compute(op, left, operand)
       if (result === null) return
 
-      lastExpression.value = `${formatDisplay(left)} ${binarySymbols[op]} ${formatDisplay(operand)} =`
+      const expr = `${formatDisplay(left)} ${binarySymbols[op]} ${formatDisplay(operand)}`
+      lastExpression.value = `${expr} =`
+      recordHistory(expr, result)
       display.value = result
     } else {
       return
@@ -183,11 +281,32 @@ export function useCalculator(api: CalculatorApi) {
     const current = display.value
     const result = await compute('percent', current)
     if (result === null) return
+    const expr = `${formatDisplay(current)}%`
     if (pendingOperation.value === null) {
-      lastExpression.value = `${formatDisplay(current)}% =`
+      lastExpression.value = `${expr} =`
     }
+    recordHistory(expr, result)
     display.value = result
     // Resultado de uma operação: o próximo dígito começa número novo, mantendo o operador pendente.
+    awaitingOperand.value = pendingOperation.value === null
+  }
+
+  /** Aplica uma operação científica unária ao valor atual do visor. */
+  async function applyScientific(operation: UnaryScientificOperation): Promise<void> {
+    if (busy.value) return
+    recoverFromError()
+
+    const current = display.value
+    const currentAngle = trigOperations.has(operation) ? angleMode.value : undefined
+    const result = await compute(operation, current, undefined, currentAngle)
+    if (result === null) return
+
+    const expr = formatUnaryExpression(operation, current, angleMode.value)
+    if (pendingOperation.value === null) {
+      lastExpression.value = `${expr} =`
+    }
+    recordHistory(expr, result)
+    display.value = result
     awaitingOperand.value = pendingOperation.value === null
   }
 
@@ -212,7 +331,7 @@ export function useCalculator(api: CalculatorApi) {
     display.value = next === '' || next === '-' ? '0' : next
   }
 
-  /** AC/C: "C" limpa só a entrada atual; "AC" zera tudo. */
+  /** AC/C: "C" limpa só a entrada atual; "AC" zera tudo (preservando o histórico). */
   function clear(): void {
     if (busy.value) return
     if (clearLabel.value === 'C' && !hasError.value) {
@@ -220,6 +339,32 @@ export function useCalculator(api: CalculatorApi) {
       return
     }
     resetAll()
+  }
+
+  function toggleMode(): void {
+    mode.value = mode.value === 'scientific' ? 'basic' : 'scientific'
+  }
+
+  function toggleAngleMode(): void {
+    angleMode.value = angleMode.value === 'deg' ? 'rad' : 'deg'
+  }
+
+  /** Reaproveita o resultado de um item do histórico no visor atual. */
+  function restoreFromHistory(entry: HistoryEntry): void {
+    if (busy.value) return
+    recoverFromError()
+
+    display.value = entry.result
+    if (pendingOperation.value === null) {
+      lastExpression.value = `${entry.expression} =`
+      repeat.value = null
+    }
+    awaitingOperand.value = false
+  }
+
+  /** Esvazia o array de histórico. */
+  function clearHistory(): void {
+    history.value = []
   }
 
   return {
@@ -230,14 +375,23 @@ export function useCalculator(api: CalculatorApi) {
     busy,
     activeOperation,
     clearLabel,
+    mode,
+    angleMode,
+    history,
     // ações
     inputDigit,
     inputDecimal,
+    inputConstant,
     chooseOperation,
     equals,
     percent,
+    applyScientific,
     toggleSign,
     backspace,
     clear,
+    toggleMode,
+    toggleAngleMode,
+    restoreFromHistory,
+    clearHistory,
   }
 }
