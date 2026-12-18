@@ -1,6 +1,6 @@
-# Calculadora estilo iPhone
+# Calculadora Científica estilo iPhone
 
-Projeto de estudo: **back-end PHP** (API REST) + **front-end Vue 3** com visual inspirado na calculadora do iOS.
+Projeto de estudo: **back-end PHP** (API REST) + **front-end Vue 3** com visual inspirado na calculadora do iOS, suporte a **modo científico** e **histórico em array**.
 
 ```
 Calculadora/
@@ -54,9 +54,10 @@ Testes: `composer test` (backend) e `npm test` (frontend).
 |---|---|---|---|
 | GET | `/api/health` | – | `{"status":"ok"}` |
 | GET | `/api/operations` | – | lista de operações |
-| POST | `/api/calculate` | `{"operation":"add","a":"0.1","b":"0.2"}` | `{"result":"0.3"}` |
+| POST | `/api/calculate` | `{"operation":"sin","a":"30","angleMode":"deg"}` | `{"result":"0.5"}` |
 
-Operações: `add`, `subtract`, `multiply`, `divide`, `percent`, `negate` (as duas últimas dispensam `b`).
+Operações básicas: `add`, `subtract`, `multiply`, `divide`, `percent`, `negate`.
+Operações científicas: `power`, `mod`, `sqrt`, `square`, `cube`, `reciprocal`, `sin`, `cos`, `tan`, `ln`, `log10`, `exp`, `factorial`, `abs` (aceita `angleMode`: `"deg"` ou `"rad"` para trigonometria).
 Erros: `{"error":{"message":"..."}}` com status 422 (entrada/negócio), 404/405 ou 500.
 
 ### Front-end (`frontend/src`)
@@ -64,12 +65,14 @@ Erros: `{"error":{"message":"..."}}` com status 422 (entrada/negócio), 404/405 
 | Arquivo | Responsabilidade | Conceito para estudar |
 |---|---|---|
 | `api/calculatorApi.ts` | Cliente HTTP tipado | Interface + injeção de `fetch` (testável) |
-| `composables/useCalculator.ts` | Comportamento da calculadora | Composition API, máquina de estados |
-| `utils/formatDisplay.ts` | Formata `1234.5` → `1.234,5` | Preservar a entrada do usuário |
-| `components/CalcButton.vue` | Botão com variantes | Props, classes Tailwind estáticas |
-| `components/CalcKeypad.vue` | Teclado | *Props down, events up* |
-| `components/CalcDisplay.vue` | Visor com fonte adaptativa | `computed`, acessibilidade (`aria-live`) |
-| `App.vue` | Liga tudo + atalhos de teclado | Ciclo de vida (`onMounted`/`onBeforeUnmount`) |
+| `composables/useCalculator.ts` | Máquina de estados + histórico em array (`history`) | Composition API, modo científico, `deg`/`rad` |
+| `utils/formatDisplay.ts` | Formata `1234.5` → `1.234,5` e notação científica | Preservar a entrada do usuário |
+| `components/CalcButton.vue` | Botão com variantes e microinterações | Props, classes Tailwind estáticas |
+| `components/CalcKeypad.vue` | Teclado numérico/básico | *Props down, events up* |
+| `components/CalcScientificKeypad.vue` | Teclado científico (trig, potências, logs, `π`, `e`) | Composição de componentes |
+| `components/CalcHistory.vue` | Painel de histórico baseado em array reativo | Listagem, restauração e limpeza |
+| `components/CalcDisplay.vue` | Visor com expressão pendente, loading e fonte adaptativa | `computed`, acessibilidade (`aria-live`) |
+| `App.vue` | Liga tudo + alternador Padrão/Científica + atalhos | Ciclo de vida (`onMounted`/`onBeforeUnmount`) |
 
 Em desenvolvimento o Vite faz *proxy* de `/api` para o PHP (`vite.config.ts`), então não há problema de CORS. Em produção, defina `VITE_API_URL` e `CORS_ORIGINS`.
 
