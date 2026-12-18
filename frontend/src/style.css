@@ -7,13 +7,17 @@
 @theme {
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
 
-  /* Paleta inspirada no app Calculadora do iOS */
+  /* Paleta inspirada no app Calculadora do iOS com camadas sutis de profundidade */
   --color-key-digit: #333333;
   --color-key-digit-active: #737373;
   --color-key-function: #a5a5a5;
   --color-key-function-active: #d9d9d9;
   --color-key-operator: #ff9f0a;
   --color-key-operator-active: #fcc78a;
+  --color-key-scientific: #212124;
+  --color-key-scientific-active: #424248;
+  --color-surface-shell: #0a0a0c;
+  --color-surface-panel: #141417;
 }
 
 html,
@@ -31,4 +35,23 @@ body {
   /* evita seleção/zoom acidental ao tocar rápido nas teclas */
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+}
+
+/* Barra de rolagem discreta para listas internas (ex.: histórico) */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
 }
