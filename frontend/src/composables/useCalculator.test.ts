@@ -177,4 +177,17 @@ describe('useCalculator', () => {
     await calc.equals()
     expect(calc.display.value).toBe('1')
   })
+
+  it('exibe a expressão pendente e a expressão finalizada no visor', async () => {
+    typeNumber(calc, '12')
+    await calc.chooseOperation('divide')
+    expect(calc.expression.value).toBe('12 ÷')
+
+    typeNumber(calc, '4')
+    await calc.equals()
+    expect(calc.expression.value).toBe('12 ÷ 4 =')
+
+    typeNumber(calc, '9')
+    expect(calc.expression.value).toBe('')
+  })
 })

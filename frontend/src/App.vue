@@ -44,7 +44,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   <main class="flex min-h-full items-center justify-center bg-[radial-gradient(ellipse_at_top,#1c1c1e_0%,#000_70%)] p-4">
     <div class="flex h-[min(100dvh-2rem,50rem)] w-full max-w-sm flex-col justify-end gap-3 rounded-[2.5rem] bg-black p-5 sm:ring-1 sm:ring-white/10 sm:shadow-[0_30px_80px_-20px_rgba(255,159,10,0.18)]">
       <h1 class="sr-only">Calculadora</h1>
-      <CalcDisplay class="min-h-0 flex-1" :value="calc.display.value" :error="calc.errorMessage.value" />
+      <CalcDisplay
+        class="min-h-0 flex-1"
+        :value="calc.display.value"
+        :expression="calc.expression.value"
+        :error="calc.errorMessage.value"
+        :busy="calc.busy.value"
+      />
       <CalcKeypad
         :clear-label="calc.clearLabel.value"
         :active-operation="calc.activeOperation.value"

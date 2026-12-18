@@ -1,9 +1,17 @@
 import { computed, ref } from 'vue'
 import type { BinaryOperation, CalculatorApi } from '../api/calculatorApi'
-import { countDigits } from '../utils/formatDisplay'
+import { countDigits, formatDisplay } from '../utils/formatDisplay'
 
 /** Limite de dígitos digitáveis, igual ao iPhone. */
 const MAX_DIGITS = 9
+
+/** Símbolos exibidos na linha de expressão do visor. */
+const binarySymbols: Record<BinaryOperation, string> = {
+  add: '+',
+  subtract: '−',
+  multiply: '×',
+  divide: '÷',
+}
 
 interface RepeatedOperation {
   operation: BinaryOperation
@@ -30,11 +38,20 @@ export function useCalculator(api: CalculatorApi) {
   const pendingOperation = ref<BinaryOperation | null>(null)
   const awaitingOperand = ref(false)
   const repeat = ref<RepeatedOperation | null>(null)
+  const lastExpression = ref('')
   const errorMessage = ref<string | null>(null)
   const busy = ref(false)
 
   /** Destaca o operador ativo na UI (igual ao iOS: só enquanto aguarda o 2º número). */
   const activeOperation = computed(() => (awaitingOperand.value ? pendingOperation.value : null))
+  /** Expressão exibida acima do resultado principal (ex.: "12 ÷" ou "12 ÷ 8 ="). */
+  const expression = computed(() => {
+    if (errorMessage.value !== null) return lastExpression.value
+    if (pendingOperation.value !== null && accumulator.value !== null) {
+      return `${formatDisplay(accumulator.value)} ${binarySymbols[pendingOperation.value]}`
+    }
+    return lastExpression.value
+  })
   /** O botão alterna entre "AC" (limpa tudo) e "C" (limpa só a entrada atual). */
   const clearLabel = computed<'AC' | 'C'>(() =>
     display.value !== '0' && !awaitingOperand.value ? 'C' : 'AC',
@@ -47,6 +64,7 @@ export function useCalculator(api: CalculatorApi) {
     pendingOperation.value = null
     awaitingOperand.value = false
     repeat.value = null
+    lastExpression.value = ''
     errorMessage.value = null
   }
 
@@ -79,7 +97,10 @@ export function useCalculator(api: CalculatorApi) {
 
     if (awaitingOperand.value) {
       // Digitar após "=" inicia um cálculo novo; após um operador, continua o atual.
-      if (pendingOperation.value === null) repeat.value = null
+      if (pendingOperation.value === null) {
+        repeat.value = null
+        lastExpression.value = ''
+      }
       display.value = digit
       awaitingOperand.value = false
       return
@@ -94,7 +115,10 @@ export function useCalculator(api: CalculatorApi) {
     recoverFromError()
 
     if (awaitingOperand.value) {
-      if (pendingOperation.value === null) repeat.value = null
+      if (pendingOperation.value === null) {
+        repeat.value = null
+        lastExpression.value = ''
+      }
       display.value = '0.'
       awaitingOperand.value = false
       return
@@ -126,15 +150,22 @@ export function useCalculator(api: CalculatorApi) {
 
     if (pendingOperation.value !== null && accumulator.value !== null) {
       // iOS: "2 + =" usa o próprio display como 2º operando (2 + 2).
-      const operand = awaitingOperand.value ? accumulator.value : display.value
-      const result = await compute(pendingOperation.value, accumulator.value, operand)
+      const left = accumulator.value
+      const operand = awaitingOperand.value ? left : display.value
+      const op = pendingOperation.value
+      const result = await compute(op, left, operand)
       if (result === null) return
 
-      repeat.value = { operation: pendingOperation.value, operand }
+      lastExpression.value = `${formatDisplay(left)} ${binarySymbols[op]} ${formatDisplay(operand)} =`
+      repeat.value = { operation: op, operand }
       display.value = result
     } else if (repeat.value !== null) {
-      const result = await compute(repeat.value.operation, display.value, repeat.value.operand)
+      const left = display.value
+      const { operation: op, operand } = repeat.value
+      const result = await compute(op, left, operand)
       if (result === null) return
+
+      lastExpression.value = `${formatDisplay(left)} ${binarySymbols[op]} ${formatDisplay(operand)} =`
       display.value = result
     } else {
       return
@@ -149,8 +180,12 @@ export function useCalculator(api: CalculatorApi) {
     if (busy.value) return
     recoverFromError()
 
-    const result = await compute('percent', display.value)
+    const current = display.value
+    const result = await compute('percent', current)
     if (result === null) return
+    if (pendingOperation.value === null) {
+      lastExpression.value = `${formatDisplay(current)}% =`
+    }
     display.value = result
     // Resultado de uma operação: o próximo dígito começa número novo, mantendo o operador pendente.
     awaitingOperand.value = pendingOperation.value === null
@@ -190,6 +225,7 @@ export function useCalculator(api: CalculatorApi) {
   return {
     // estado (somente leitura para a UI)
     display,
+    expression,
     errorMessage,
     busy,
     activeOperation,
