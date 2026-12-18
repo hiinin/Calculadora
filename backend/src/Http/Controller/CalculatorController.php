@@ -30,8 +30,9 @@ final class CalculatorController
         $operation = $this->parseOperation($body['operation'] ?? null);
         $a = $this->parseOperand($body, 'a');
         $b = array_key_exists('b', $body) ? $this->parseOperand($body, 'b') : null;
+        $angleMode = $this->parseAngleMode($body['angleMode'] ?? 'deg');
 
-        $result = $this->calculator->calculate($operation, $a, $b);
+        $result = $this->calculator->calculate($operation, $a, $b, $angleMode);
 
         return $this->json($response, ['result' => $result]);
     }
@@ -40,11 +41,24 @@ final class CalculatorController
     public function operations(Request $request, Response $response): Response
     {
         $list = array_map(
-            static fn (Operation $op): array => ['name' => $op->value, 'binary' => $op->isBinary()],
+            static fn (Operation $op): array => [
+                'name' => $op->value,
+                'binary' => $op->isBinary(),
+                'scientific' => $op->isScientific(),
+            ],
             Operation::cases(),
         );
 
         return $this->json($response, ['operations' => $list]);
+    }
+
+    private function parseAngleMode(mixed $value): string
+    {
+        if (!is_string($value)) {
+            throw new CalculationException('O campo "angleMode" deve ser "deg" ou "rad".');
+        }
+
+        return $value;
     }
 
     private function parseOperation(mixed $value): Operation

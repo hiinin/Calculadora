@@ -61,6 +61,37 @@ final class CalculatorApiTest extends TestCase
         $this->assertSame(['result' => '-5'], $this->decode($response));
     }
 
+    public function testScientificOperationWithAngleMode(): void
+    {
+        $response = $this->request('POST', '/api/calculate', [
+            'operation' => 'sin',
+            'a' => '30',
+            'angleMode' => 'deg',
+        ]);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(['result' => '0.5'], $this->decode($response));
+    }
+
+    public function testScientificDomainErrorReturns422(): void
+    {
+        $response = $this->request('POST', '/api/calculate', ['operation' => 'sqrt', 'a' => '-4']);
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertArrayHasKey('error', $this->decode($response));
+    }
+
+    public function testOperationsListsScientificFlag(): void
+    {
+        $response = $this->request('GET', '/api/operations');
+        $body = $this->decode($response);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $names = array_column($body['operations'], 'name');
+        $this->assertContains('sin', $names);
+        $this->assertContains('power', $names);
+    }
+
     public function testDivisionByZeroReturns422(): void
     {
         $response = $this->request('POST', '/api/calculate', ['operation' => 'divide', 'a' => '1', 'b' => '0']);

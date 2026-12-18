@@ -28,4 +28,19 @@ final class CalculationException extends InvalidArgumentException
     {
         return new self(sprintf('Operação desconhecida: "%s".', $operation));
     }
+
+    public static function invalidDomain(string $message): self
+    {
+        return new self($message);
+    }
+
+    public static function invalidAngleMode(string $mode): self
+    {
+        return new self(sprintf('Modo de ângulo inválido: "%s". Use "deg" ou "rad".', $mode));
+    }
+
+    public static function overflow(): self
+    {
+        return new self('Resultado fora dos limites representáveis.');
+    }
 }

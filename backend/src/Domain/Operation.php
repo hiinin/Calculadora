@@ -19,12 +19,37 @@ enum Operation: string
     case Percent = 'percent';
     case Negate = 'negate';
 
+    // Operações científicas
+    case Power = 'power';
+    case Mod = 'mod';
+    case Sqrt = 'sqrt';
+    case Square = 'square';
+    case Cube = 'cube';
+    case Reciprocal = 'reciprocal';
+    case Sin = 'sin';
+    case Cos = 'cos';
+    case Tan = 'tan';
+    case Ln = 'ln';
+    case Log10 = 'log10';
+    case Exp = 'exp';
+    case Factorial = 'factorial';
+    case Abs = 'abs';
+
     /** Operações que precisam de dois operandos. */
     public function isBinary(): bool
     {
         return match ($this) {
-            self::Add, self::Subtract, self::Multiply, self::Divide => true,
-            self::Percent, self::Negate => false,
+            self::Add, self::Subtract, self::Multiply, self::Divide, self::Power, self::Mod => true,
+            default => false,
+        };
+    }
+
+    /** Indica se a operação pertence ao conjunto científico. */
+    public function isScientific(): bool
+    {
+        return match ($this) {
+            self::Add, self::Subtract, self::Multiply, self::Divide, self::Percent, self::Negate => false,
+            default => true,
         };
     }
 }
